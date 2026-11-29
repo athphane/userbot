@@ -8,4 +8,11 @@ unknown_errors.txt
 file_ids.txt
 .cache-*
 .git
+.agents/
+.aws/
+.codex/
 config/*
+logs/*
+!logs/.gitignore
+userbot/downloads/*
+!userbot/downloads/.gitignore
