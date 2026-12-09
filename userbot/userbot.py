@@ -2,6 +2,8 @@ import asyncio
 import os
 import sys
 from configparser import ConfigParser
+from importlib import import_module
+from pathlib import Path
 
 import psutil
 from pyrogram import Client
@@ -24,9 +26,20 @@ class UserBot(Client):
             api_id=self.config.get('pyrogram', 'api_id'),
             api_hash=self.config.get('pyrogram', 'api_hash'),
             app_version=self.version,
-            plugins=dict(root=f"userbot/plugins"),
             workdir="./config",
         )
+
+    def load_plugins(self) -> None:
+        """Import each plugin module so its decorators register with this client."""
+        plugin_dir = Path(__file__).parent / "plugins"
+        count = 0
+        for path in sorted(plugin_dir.rglob("*.py")):
+            if path.name == "__init__.py":
+                continue
+            module = ".".join(path.relative_to(plugin_dir).with_suffix("").parts)
+            import_module(f"userbot.plugins.{module}")
+            count += 1
+        print(f"Loaded {count} plugin modules from userbot/plugins.", flush=True)
 
     async def start(
         self, *, use_qr: bool = False, except_ids: list[int] | None = None
