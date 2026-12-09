@@ -6,7 +6,7 @@ from sqlite3 import Error
 
 from pyrogram.enums import ParseMode
 from pyrogram.errors import FileIdInvalid, FileReferenceExpired, FileReferenceInvalid
-from pyrogram.types import InputMediaPhoto, Message, ReplyParameters
+from pyrogram.types import InputMediaDocument, InputMediaVideo, InputMediaPhoto, Message, ReplyParameters
 
 from userbot.database import database
 
@@ -20,7 +20,7 @@ def remember(url: str, sent: Message | list[Message]) -> None:
         if not message or not message.media:
             return
         media = getattr(message, message.media.value)
-        items.append(dict(file_id=media.file_id, size=media.file_size,
+        items.append(dict(kind=message.media.value, file_id=media.file_id, size=media.file_size,
                           group=message.media_group_id, caption=str(message.caption or "")))
     if items:
         try:
@@ -32,7 +32,7 @@ def remember(url: str, sent: Message | list[Message]) -> None:
 
 
 async def replay(url: str, bot, chat_id: int, reply_id: int | None,
-                 max_size: int | None = None) -> bool:
+                 max_size: int | None = None, target: Message | None = None) -> bool:
     """Reply using Telegram references, preserving album boundaries."""
     try:
         record = database()["social_media"].find_one({"url": url})
@@ -48,7 +48,15 @@ async def replay(url: str, bot, chat_id: int, reply_id: int | None,
     delivered = False
     for group, members in groupby(items, key=lambda item: item["group"]):
         try:
-            if group:
+            if target is not None and len(items) == 1:
+                item = items[0]
+                media_type = {"video": InputMediaVideo, "photo": InputMediaPhoto,
+                              "document": InputMediaDocument}.get(item.get("kind"))
+                if media_type is None:
+                    return False
+                await target.edit_media(media_type(item["file_id"], caption=item["caption"],
+                                                   parse_mode=ParseMode.DISABLED))
+            elif group:
                 album = [InputMediaPhoto(i["file_id"], caption=i["caption"], parse_mode=ParseMode.DISABLED)
                          for i in members]
                 await bot.send_media_group(chat_id, album, reply_parameters=reply)
@@ -63,4 +71,6 @@ async def replay(url: str, bot, chat_id: int, reply_id: int | None,
             if delivered:
                 raise
             return False
+    if delivered and target is not None and len(items) > 1:
+        await target.delete()
     return delivered

@@ -2,7 +2,7 @@
 
 from pyrogram.enums import ParseMode
 from pyrogram.errors import BadRequest
-from pyrogram.types import InputMediaPhoto, ReplyParameters
+from pyrogram.types import InputMediaVideo, InputMediaDocument, Message, InputMediaPhoto, ReplyParameters
 
 
 async def send_photos(bot, chat_id, reply_id, file_paths, caption):
@@ -35,3 +35,17 @@ async def send_photo(bot, chat_id, reply_id, path, caption):
         return await bot.send_photo(chat_id, path, **options)
     except BadRequest:
         return await bot.send_document(chat_id, path, **options)
+
+
+async def edit_photo(target: Message, path: str, caption: str) -> Message:
+    """Edit the image into the target, with a document fallback."""
+    try:
+        return await target.edit_media(InputMediaPhoto(path, caption=caption, parse_mode=ParseMode.DISABLED))
+    except BadRequest:
+        return await target.edit_media(InputMediaDocument(path, caption=caption, parse_mode=ParseMode.DISABLED))
+
+
+async def edit_video(target: Message, path: str, caption: str) -> Message:
+    """Edit a streamable video into the target."""
+    return await target.edit_media(InputMediaVideo(path, caption=caption, supports_streaming=True,
+                                                 parse_mode=ParseMode.DISABLED))

@@ -1,18 +1,16 @@
-import asyncio
 import os
 import re
 import tempfile
 
 import aiohttp
 from pyrogram import filters
-from pyrogram.errors import BadRequest
-from pyrogram.types import LinkPreviewOptions, Message, ReplyParameters
+from pyrogram.types import LinkPreviewOptions, Message
 
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.instagram import download_instagram_photo, run_process
 from userbot.helpers.social_downloader import AUTO_VIDEO_LIMIT, prepare_telegram_video
 from userbot.helpers.social_cache import remember, replay
-from userbot.helpers.social_upload import send_photos
+from userbot.helpers.social_upload import edit_photo, edit_video, send_photos
 from userbot.plugins.help import add_command_help
 
 # User Agent for requests and yt-dlp
@@ -86,23 +84,11 @@ async def process_urls(url):
     return download_url
 
 
-async def send_instagram_photo(
-    bot: UserBot, chat_id: int, file_path: str, caption: str, reply_id: int | None
-) -> Message:
-    """Send the original image as a document if Telegram rejects it as a photo."""
-    try:
-        return await bot.send_photo(
-            chat_id, file_path, caption=caption, reply_parameters=ReplyParameters(message_id=reply_id) if reply_id else None
-        )
-    except BadRequest:
-        return await bot.send_document(
-            chat_id, file_path, caption=caption, reply_parameters=ReplyParameters(message_id=reply_id) if reply_id else None
-        )
-
-
 @UserBot.on_message(filters.regex(video_url_regex) & filters.me)
-async def video_downloader(bot: UserBot, message: Message, from_reply=False):
+async def video_downloader(bot: UserBot, message: Message, command: Message | None = None):
     # Extract the video URL from the message
+    from_reply = command is not None
+    target = command or message
     message_text = message.text or message.caption
 
     # Don't download if there is additional content in the message
@@ -147,23 +133,11 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
     original_url = match.group(0)
 
     reply_id = message.id if from_reply else message.reply_to_message_id
-    if await replay(original_url, bot, message.chat.id, reply_id, max_size=None if from_reply else AUTO_VIDEO_LIMIT):
-        if not from_reply and not reply_id:
-            await message.delete()
+    if await replay(original_url, bot, message.chat.id, reply_id, max_size=None if from_reply else AUTO_VIDEO_LIMIT, target=target):
         return
 
     # Process URL to get the download URL and display URL
     download_url = await process_urls(original_url)
-
-    # Send a new status message (silently and without preview)
-    status_msg = await bot.send_message(
-        message.chat.id,
-        f"Downloading from {platform}: {download_url}",
-        disable_notification=True,  # Send silently
-        link_preview_options=LinkPreviewOptions(
-            is_disabled=True
-        ),  # Disable link preview
-    )
 
     # Create a temporary directory for downloading
     with tempfile.TemporaryDirectory() as temp_dir:
@@ -193,14 +167,6 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
             yt_dlp_args.append(SOCKS5_PROXY)
 
         try:
-            # Update status (without preview)
-            await status_msg.edit(
-                f"⬇️ Downloading: {download_url}",
-                link_preview_options=LinkPreviewOptions(
-                    is_disabled=True
-                ),  # Disable link preview
-            )
-
             media = None
             try:
                 returncode, _, stderr = await run_process(*yt_dlp_args)
@@ -245,54 +211,28 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
                 raise ValueError("Video exceeds 50 MiB. Reply with .dl to download it.")
 
             caption = f"{media['title']}\n{download_url}"[:1024]
-            await status_msg.edit(
-                f"⬆️ Uploading {media['media_type']}...",
-                link_preview_options=LinkPreviewOptions(is_disabled=True),
-            )
             if media["media_type"] == "photos":
                 sent = await send_photos(bot, message.chat.id, reply_id, media["file_paths"], caption)
+                await target.delete()
             elif media["media_type"] == "photo":
-                sent = await send_instagram_photo(
-                    bot, message.chat.id, media["file_path"], caption, reply_id
+                sent = await edit_photo(
+                    target, media["file_path"], caption
                 )
             else:
                 try:
-                    sent = await bot.send_video(
-                        message.chat.id,
-                        media["file_path"],
-                        caption=caption,
-                        reply_parameters=ReplyParameters(message_id=reply_id) if reply_id else None,
-                    )
+                    sent = await edit_video(target, media["file_path"], caption)
                 except Exception:
                     if not media.get("fallback_image_path"):
                         raise
                     LOGS.info(
                         "Rendered video upload failed; sending photo", exc_info=True
                     )
-                    sent = await send_instagram_photo(
-                        bot,
-                        message.chat.id,
-                        media["fallback_image_path"],
-                        caption,
-                        reply_id,
-                    )
+                    sent = await edit_photo(target, media["fallback_image_path"], caption)
 
             remember(original_url, sent)
-            if not from_reply and not reply_id:
-                await message.delete()
-
-            # Delete the status message when complete
-            await status_msg.delete()
-
-        except Exception as e:
-            await status_msg.edit(
-                f"❌ Error: {str(e)[:500]}...",
-                link_preview_options=LinkPreviewOptions(
-                    is_disabled=True
-                ),  # Disable link preview
-            )
-            await asyncio.sleep(5)
-            await status_msg.delete()
+        except Exception as error:
+            await target.edit(f"❌ Error: {str(error)[:500]}\n{original_url}",
+                              link_preview_options=LinkPreviewOptions(is_disabled=True))
 
 
 @UserBot.on_message(filters.command("dl", ".") & filters.me)
@@ -318,8 +258,7 @@ async def download_video_command(bot: UserBot, message: Message):
         return
 
     # Call the main video downloader function with the link
-    await message.delete()
-    await video_downloader(bot, message.reply_to_message, from_reply=True)
+    await video_downloader(bot, message.reply_to_message, command=message)
 
 
 # Command help section

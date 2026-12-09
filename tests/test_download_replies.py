@@ -39,7 +39,7 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         self.module.process_urls = AsyncMock(side_effect=lambda url: url)
         self.source = types.SimpleNamespace(
             id=42, chat=types.SimpleNamespace(id=123), reply_to_message_id=None,
-            text="https://instagram.com/p/ABC/", caption=None, delete=AsyncMock(),
+            text="https://instagram.com/p/ABC/", caption=None, edit=AsyncMock(), edit_media=AsyncMock(), delete=AsyncMock(),
         )
         self.status = types.SimpleNamespace(id=99, edit=AsyncMock(), delete=AsyncMock())
         self.bot = types.SimpleNamespace(
@@ -55,38 +55,31 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
             "media_type": kind, "file_path": "media.mp4", "title": "Title",
             "file_paths": ["one.jpg", "two.jpg"], "fallback_image_path": "cover.jpg",
         }
+        target = self.source
+        if command:
+            target = types.SimpleNamespace(reply_to_message=self.source, edit_media=AsyncMock(), delete=AsyncMock())
         if fallback:
-            self.bot.send_video.side_effect = BadRequest("rejected")
+            target.edit_media.side_effect = [BadRequest("rejected")] * (2 if kind == "video" else 1) + [object()]
             self.bot.send_media_group.side_effect = BadRequest("rejected")
             self.bot.send_photo.side_effect = BadRequest("rejected")
-        if command:
-            trigger = types.SimpleNamespace(reply_to_message=self.source, delete=AsyncMock())
-            await self.module.download_video_command(self.bot, trigger)
-            trigger.delete.assert_awaited_once()
-        else:
-            with patch("os.path.getsize", return_value=1):
-                await self.module.video_downloader(self.bot, self.source)
-        self.assertEqual("--max-filesize" in self.module.run_process.await_args.args, not command)
-        self.assertEqual(self.module.replay.await_args.kwargs["max_size"], None if command else 50 * 1024**2)
-        uploads = [call for method in (self.bot.send_video, self.bot.send_photo,
-                   self.bot.send_media_group, self.bot.send_document)
-                   for call in method.await_args_list]
-        self.assertTrue(uploads)
-        for call in uploads:
-            self.assertEqual(call.args[0], 123)
-            parameters = call.kwargs["reply_parameters"]
-            expected_reply = 42 if command else reply_to
-            if expected_reply is None:
-                self.assertIsNone(parameters)
+        with patch("os.path.getsize", return_value=1):
+            if command:
+                await self.module.download_video_command(self.bot, target)
             else:
-                self.assertEqual(parameters.message_id, expected_reply)
-        if not command and reply_to is None:
-            self.source.delete.assert_awaited_once()
+                await self.module.video_downloader(self.bot, self.source)
+        self.assertIs(self.module.replay.await_args.kwargs["target"], target)
+        self.assertEqual("--max-filesize" in self.module.run_process.await_args.args, not command)
+        self.bot.send_message.assert_not_awaited()
+        if kind == "photos":
+            target.delete.assert_awaited_once()
+            self.bot.send_media_group.assert_awaited_once()
+            if fallback:
+                self.bot.send_document.assert_awaited()
         else:
-            self.source.delete.assert_not_awaited()
-        self.status.delete.assert_awaited_once()
-        if fallback:
-            self.bot.send_document.assert_awaited()
+            target.delete.assert_not_awaited()
+            media = target.edit_media.await_args.args[0]
+            self.assertEqual(type(media).__name__.removeprefix("InputMedia").lower(), "document" if fallback else kind)
+            self.assertIn("Title", media.caption)
 
     async def test_automatic_video(self):
         await self.check_upload("video")
@@ -121,8 +114,8 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         self.module.download_instagram_photo.return_value = {
             "media_type": "video", "file_path": "media.mp4", "title": "Title",
         }
-        self.bot.send_video.side_effect = BadRequest("rejected")
-        with patch.object(self.module.asyncio, "sleep", new=AsyncMock()):
+        self.source.edit_media.side_effect = BadRequest("rejected")
+        with patch("os.path.getsize", return_value=1):
             await self.module.video_downloader(self.bot, self.source)
         self.source.delete.assert_not_awaited()
-        self.assertIn("Error:", self.status.edit.await_args.args[0])
+        self.assertIn("Error:", self.source.edit.await_args.args[0])
