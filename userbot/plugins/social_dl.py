@@ -14,7 +14,7 @@ from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import send_photos
 from userbot.plugins.help import add_command_help
 
-MAX_FILE_SIZE = 50 * 1024 * 1024
+MAX_FILE_SIZE = 2 * 1024**3
 
 
 async def _send_photo(bot: UserBot, message: Message, path: str, caption: str) -> Message:
@@ -44,7 +44,7 @@ async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
                 kind = "photo"
             size = os.path.getsize(path)
             if size > MAX_FILE_SIZE:
-                raise ValueError(f"Media is too large ({size / 1024 / 1024:.1f}MB; limit 50MB).")
+                raise ValueError(f"Media is too large ({size / 1024**2:.1f} MiB; limit {MAX_FILE_SIZE // 1024**3} GiB).")
             caption = f"{media['title']}\n{media['download_url']}"[:1024]
             await status.edit_text(f"⬆️ Uploading {kind}...")
             if kind == "photos":

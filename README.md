@@ -196,7 +196,7 @@ YouTube uploads streamable. Instagram still-photo posts are sent as photos,
 including posts with background music; the music is omitted.
 Instagram photo-only carousels (up to 20 images) are sent
 in order as albums of up to 10 photos, with one caption per post. Mixed
-photo/video carousels are not supported by the photo fallback. Media larger than 50 MB is rejected for chat downloads.
+photo/video carousels are not supported by the photo fallback. Media larger than 2 GiB is rejected for chat downloads.
 
 ## Spotify integration
 
