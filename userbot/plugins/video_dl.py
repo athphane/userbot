@@ -10,7 +10,7 @@ from pyrogram.types import LinkPreviewOptions, Message, ReplyParameters
 
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.instagram import download_instagram_photo, run_process
-from userbot.helpers.social_downloader import prepare_telegram_video
+from userbot.helpers.social_downloader import AUTO_VIDEO_LIMIT, prepare_telegram_video
 from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import send_photos
 from userbot.plugins.help import add_command_help
@@ -147,7 +147,7 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
     original_url = match.group(0)
 
     reply_id = message.id if from_reply else message.reply_to_message_id
-    if await replay(original_url, bot, message.chat.id, reply_id):
+    if await replay(original_url, bot, message.chat.id, reply_id, max_size=None if from_reply else AUTO_VIDEO_LIMIT):
         if not from_reply and not reply_id:
             await message.delete()
         return
@@ -175,6 +175,9 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
             "-o",
             os.path.join(temp_dir, "%(title)s [%(id)s].%(ext)s"),
         ]
+
+        if not from_reply:
+            yt_dlp_args.extend(["--max-filesize", str(AUTO_VIDEO_LIMIT)])
 
         # Apply 720p limit only for regular YouTube videos (not Shorts or other platforms)
         if platform in {"YouTube", "YouTube Shorts"}:
@@ -214,6 +217,8 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
                     if os.path.splitext(name)[1].lower()
                     in {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
                 ]
+                if not downloaded_files and not from_reply:
+                    raise RuntimeError("No video downloaded within the automatic limit. Reply with .dl to retry.")
                 if not downloaded_files:
                     raise RuntimeError("No video files were downloaded.")
                 file_name = os.path.splitext(downloaded_files[0])[0]
@@ -234,6 +239,10 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
                         LOGS.info("Instagram photo fallback failed", exc_info=True)
                 if media is None:
                     raise
+
+            if (not from_reply and media["media_type"] == "video"
+                    and os.path.getsize(media["file_path"]) > AUTO_VIDEO_LIMIT):
+                raise ValueError("Video exceeds 50 MiB. Reply with .dl to download it.")
 
             caption = f"{media['title']}\n{download_url}"[:1024]
             await status_msg.edit(

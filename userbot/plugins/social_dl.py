@@ -9,13 +9,10 @@ from pyrogram.types import Message, ReplyParameters
 
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.social_chats import is_chat_enabled, list_chats, set_chat_enabled
-from userbot.helpers.social_downloader import AUTO_DOWNLOAD_REGEX, detect_platform, download_video
+from userbot.helpers.social_downloader import AUTO_DOWNLOAD_REGEX, AUTO_VIDEO_LIMIT, detect_platform, download_video
 from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import send_photos
 from userbot.plugins.help import add_command_help
-
-MAX_FILE_SIZE = 2 * 1024**3
-
 
 async def _send_photo(bot: UserBot, message: Message, path: str, caption: str) -> Message:
     """Send an image or its original document when Telegram rejects the photo."""
@@ -29,22 +26,22 @@ async def _send_photo(bot: UserBot, message: Message, path: str, caption: str) -
 
 async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
     """Download one link, upload it as a reply, and remove temporary files."""
-    if await replay(url, bot, message.chat.id, message.id, max_size=MAX_FILE_SIZE):
+    if await replay(url, bot, message.chat.id, message.id, max_size=AUTO_VIDEO_LIMIT):
         return
     platform, _ = detect_platform(url)
     status = await message.reply_text(f"⬇️ Downloading {platform} media...",
                                       disable_notification=True)
     try:
         with tempfile.TemporaryDirectory(prefix="socialdl_") as directory:
-            media = await download_video(url, directory, SOCKS5_PROXY)
+            media = await download_video(url, directory, SOCKS5_PROXY, max_size=AUTO_VIDEO_LIMIT)
             path = media["file_path"]
             kind = media.get("media_type", "video")
-            if os.path.getsize(path) > MAX_FILE_SIZE and media.get("fallback_image_path"):
+            if os.path.getsize(path) > AUTO_VIDEO_LIMIT and media.get("fallback_image_path"):
                 path = media["fallback_image_path"]
                 kind = "photo"
             size = os.path.getsize(path)
-            if size > MAX_FILE_SIZE:
-                raise ValueError(f"Media is too large ({size / 1024**2:.1f} MiB; limit {MAX_FILE_SIZE // 1024**3} GiB).")
+            if size > AUTO_VIDEO_LIMIT:
+                raise ValueError(f"Media is too large ({size / 1024**2:.1f} MiB; limit {AUTO_VIDEO_LIMIT // 1024**2} MiB). Reply with .dl to download it.")
             caption = f"{media['title']}\n{media['download_url']}"[:1024]
             await status.edit_text(f"⬆️ Uploading {kind}...")
             if kind == "photos":

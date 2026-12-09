@@ -34,6 +34,7 @@ FACEBOOK_REGEX = (
 )
 AUTO_DOWNLOAD_REGEX = f"(?:{INSTAGRAM_REGEX}|{TIKTOK_REGEX}|{YOUTUBE_SHORTS_REGEX})"
 ALL_PLATFORMS_REGEX = f"(?:{AUTO_DOWNLOAD_REGEX}|{YOUTUBE_REGEX}|{FACEBOOK_REGEX})"
+AUTO_VIDEO_LIMIT = 50 * 1024**2
 VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
 LOGGER = logging.getLogger(__name__)
 
@@ -109,7 +110,8 @@ async def prepare_telegram_video(video_path: str) -> str:
     return output
 
 
-async def download_video(url: str, directory: str, proxy: str | None = None) -> dict:
+async def download_video(url: str, directory: str, proxy: str | None = None, *,
+                         max_size: int | None = None) -> dict:
     """Download a supported URL into directory and return upload metadata."""
     download_url = await normalise_url(url)
     platform, _ = detect_platform(download_url)
@@ -119,6 +121,8 @@ async def download_video(url: str, directory: str, proxy: str | None = None) -> 
             os.path.join(directory, "%(title)s [%(id)s].%(ext)s")]
     if platform in {"YouTube", "YouTube Shorts"}:
         args.extend(["--no-playlist", "-S", "vcodec:h264,acodec:aac"])
+    if max_size is not None:
+        args.extend(["--max-filesize", str(max_size)])
     if proxy:
         args.extend(["--proxy", proxy])
     try:
@@ -129,9 +133,13 @@ async def download_video(url: str, directory: str, proxy: str | None = None) -> 
             raise RuntimeError(download_error(stderr, platform))
         files = [name for name in os.listdir(directory)
                  if os.path.splitext(name)[1].lower() in VIDEO_EXTENSIONS]
+        if not files and max_size is not None:
+            raise RuntimeError("No video downloaded within the automatic limit. Reply with .dl to retry.")
         if not files:
             raise RuntimeError("No video files were downloaded.")
         file_path = os.path.join(directory, files[0])
+        if max_size is not None and os.path.getsize(file_path) > max_size:
+            raise ValueError("Video exceeds the automatic limit. Reply with .dl to download it.")
         title = os.path.splitext(files[0])[0].split(" [")[0]
         if platform in {"YouTube", "YouTube Shorts"}:
             file_path = await prepare_telegram_video(file_path)

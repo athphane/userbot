@@ -20,6 +20,7 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         instagram.run_process = AsyncMock(return_value=(1, b"", b"ERROR: unavailable"))
         instagram.download_instagram_photo = AsyncMock()
         downloader = types.ModuleType("userbot.helpers.social_downloader")
+        downloader.AUTO_VIDEO_LIMIT = 50 * 1024**2
         downloader.prepare_telegram_video = AsyncMock()
         help_module = types.ModuleType("userbot.plugins.help")
         help_module.add_command_help = lambda *a: None
@@ -63,7 +64,10 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
             await self.module.download_video_command(self.bot, trigger)
             trigger.delete.assert_awaited_once()
         else:
-            await self.module.video_downloader(self.bot, self.source)
+            with patch("os.path.getsize", return_value=1):
+                await self.module.video_downloader(self.bot, self.source)
+        self.assertEqual("--max-filesize" in self.module.run_process.await_args.args, not command)
+        self.assertEqual(self.module.replay.await_args.kwargs["max_size"], None if command else 50 * 1024**2)
         uploads = [call for method in (self.bot.send_video, self.bot.send_photo,
                    self.bot.send_media_group, self.bot.send_document)
                    for call in method.await_args_list]
