@@ -10,24 +10,27 @@ from pyrogram.types import Message, ReplyParameters
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.social_chats import is_chat_enabled, list_chats, set_chat_enabled
 from userbot.helpers.social_downloader import AUTO_DOWNLOAD_REGEX, detect_platform, download_video
+from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import send_photos
 from userbot.plugins.help import add_command_help
 
 MAX_FILE_SIZE = 50 * 1024 * 1024
 
 
-async def _send_photo(bot: UserBot, message: Message, path: str, caption: str) -> None:
+async def _send_photo(bot: UserBot, message: Message, path: str, caption: str) -> Message:
     """Send an image or its original document when Telegram rejects the photo."""
     try:
-        await bot.send_photo(message.chat.id, path, caption=caption,
+        return await bot.send_photo(message.chat.id, path, caption=caption,
                              reply_parameters=ReplyParameters(message_id=message.id))
     except BadRequest:
-        await bot.send_document(message.chat.id, path, caption=caption,
+        return await bot.send_document(message.chat.id, path, caption=caption,
                                 reply_parameters=ReplyParameters(message_id=message.id))
 
 
 async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
     """Download one link, upload it as a reply, and remove temporary files."""
+    if await replay(url, bot, message.chat.id, message.id, max_size=MAX_FILE_SIZE):
+        return
     platform, _ = detect_platform(url)
     status = await message.reply_text(f"⬇️ Downloading {platform} media...",
                                       disable_notification=True)
@@ -45,19 +48,20 @@ async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
             caption = f"{media['title']}\n{media['download_url']}"[:1024]
             await status.edit_text(f"⬆️ Uploading {kind}...")
             if kind == "photos":
-                await send_photos(bot, message.chat.id, message.id, media["file_paths"], caption)
+                sent = await send_photos(bot, message.chat.id, message.id, media["file_paths"], caption)
             elif kind == "photo":
-                await _send_photo(bot, message, path, caption)
+                sent = await _send_photo(bot, message, path, caption)
             else:
                 try:
-                    await bot.send_video(message.chat.id, path, caption=caption,
+                    sent = await bot.send_video(message.chat.id, path, caption=caption,
                                          reply_parameters=ReplyParameters(message_id=message.id),
                                          supports_streaming=True)
                 except Exception:
                     if not media.get("fallback_image_path"):
                         raise
                     LOGS.info("Rendered video upload failed; sending photo", exc_info=True)
-                    await _send_photo(bot, message, media["fallback_image_path"], caption)
+                    sent = await _send_photo(bot, message, media["fallback_image_path"], caption)
+            remember(url, sent)
         await status.delete()
     except Exception as error:
         LOGS.exception("Social media download failed")

@@ -26,6 +26,9 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         upload = load_module("reply_upload", ROOT / "userbot/helpers/social_upload.py")
         with patch.dict(sys.modules, {
             "userbot": package,
+            "userbot.helpers.social_cache": types.SimpleNamespace(
+                replay=AsyncMock(return_value=False), remember=lambda *args: None
+            ),
             "userbot.helpers.instagram": instagram,
             "userbot.helpers.social_downloader": downloader,
             "userbot.helpers.social_upload": upload,

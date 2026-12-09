@@ -11,6 +11,7 @@ from pyrogram.types import LinkPreviewOptions, Message, ReplyParameters
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.instagram import download_instagram_photo, run_process
 from userbot.helpers.social_downloader import prepare_telegram_video
+from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import send_photos
 from userbot.plugins.help import add_command_help
 
@@ -87,14 +88,14 @@ async def process_urls(url):
 
 async def send_instagram_photo(
     bot: UserBot, chat_id: int, file_path: str, caption: str, reply_id: int | None
-) -> None:
+) -> Message:
     """Send the original image as a document if Telegram rejects it as a photo."""
     try:
-        await bot.send_photo(
+        return await bot.send_photo(
             chat_id, file_path, caption=caption, reply_parameters=ReplyParameters(message_id=reply_id) if reply_id else None
         )
     except BadRequest:
-        await bot.send_document(
+        return await bot.send_document(
             chat_id, file_path, caption=caption, reply_parameters=ReplyParameters(message_id=reply_id) if reply_id else None
         )
 
@@ -144,6 +145,12 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
         return
 
     original_url = match.group(0)
+
+    reply_id = message.id if from_reply else message.reply_to_message_id
+    if await replay(original_url, bot, message.chat.id, reply_id):
+        if not from_reply and not reply_id:
+            await message.delete()
+        return
 
     # Process URL to get the download URL and display URL
     download_url = await process_urls(original_url)
@@ -229,23 +236,19 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
                     raise
 
             caption = f"{media['title']}\n{download_url}"[:1024]
-            # Automatic uploads inherit the link's reply target; .dl targets the link.
-            reply_id = (
-                message.id if from_reply else message.reply_to_message_id
-            )
             await status_msg.edit(
                 f"⬆️ Uploading {media['media_type']}...",
                 link_preview_options=LinkPreviewOptions(is_disabled=True),
             )
             if media["media_type"] == "photos":
-                await send_photos(bot, message.chat.id, reply_id, media["file_paths"], caption)
+                sent = await send_photos(bot, message.chat.id, reply_id, media["file_paths"], caption)
             elif media["media_type"] == "photo":
-                await send_instagram_photo(
+                sent = await send_instagram_photo(
                     bot, message.chat.id, media["file_path"], caption, reply_id
                 )
             else:
                 try:
-                    await bot.send_video(
+                    sent = await bot.send_video(
                         message.chat.id,
                         media["file_path"],
                         caption=caption,
@@ -257,7 +260,7 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
                     LOGS.info(
                         "Rendered video upload failed; sending photo", exc_info=True
                     )
-                    await send_instagram_photo(
+                    sent = await send_instagram_photo(
                         bot,
                         message.chat.id,
                         media["fallback_image_path"],
@@ -265,6 +268,7 @@ async def video_downloader(bot: UserBot, message: Message, from_reply=False):
                         reply_id,
                     )
 
+            remember(original_url, sent)
             if not from_reply and not reply_id:
                 await message.delete()
 
