@@ -70,7 +70,7 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         self.assertIs(self.module.replay.await_args.kwargs["target"], target)
         self.assertEqual("--max-filesize" in self.module.run_process.await_args.args, not command)
         self.bot.send_message.assert_not_awaited()
-        if kind == "photos":
+        if kind == "album":
             target.delete.assert_awaited_once()
             self.bot.send_media_group.assert_awaited_once()
             if fallback:
@@ -88,21 +88,21 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         await self.check_upload("photo")
 
     async def test_automatic_album(self):
-        await self.check_upload("photos")
+        await self.check_upload("album")
 
     async def test_video_to_photo_to_document(self):
         await self.check_upload("video", fallback=True)
 
     async def test_album_to_photos_to_documents(self):
-        await self.check_upload("photos", fallback=True)
+        await self.check_upload("album", fallback=True)
 
     async def test_explicit_command_replies_to_source(self):
         await self.check_upload("video", command=True)
 
     async def test_link_reply_inherits_target_for_all_media_and_fallbacks(self):
         for kind, fallback in (("video", False), ("photo", False),
-                               ("photos", False), ("video", True),
-                               ("photo", True), ("photos", True)):
+                               ("album", False), ("video", True),
+                               ("photo", True), ("album", True)):
             with self.subTest(kind=kind, fallback=fallback):
                 self.setUp()
                 await self.check_upload(kind, fallback=fallback, reply_to=17)

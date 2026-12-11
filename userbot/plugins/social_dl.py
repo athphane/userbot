@@ -10,7 +10,7 @@ from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.social_chats import is_chat_enabled, list_chats, set_chat_enabled
 from userbot.helpers.social_downloader import AUTO_DOWNLOAD_REGEX, AUTO_VIDEO_LIMIT, detect_platform, download_video
 from userbot.helpers.social_cache import remember, replay
-from userbot.helpers.social_upload import edit_photo, edit_video, send_photos
+from userbot.helpers.social_upload import edit_photo, edit_video, send_album
 from userbot.plugins.help import add_command_help
 
 async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
@@ -33,8 +33,8 @@ async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
                 raise ValueError(f"Media is too large ({size / 1024**2:.1f} MiB; limit {AUTO_VIDEO_LIMIT // 1024**2} MiB). Reply with .dl to download it.")
             caption = f"{media['title']}\n{media['download_url']}"[:1024]
             await status.edit_text(f"⬆️ Uploading {kind}...")
-            if kind == "photos":
-                sent = await send_photos(bot, message.chat.id, message.id, media["file_paths"], caption)
+            if kind == "album":
+                sent = await send_album(bot, message.chat.id, message.id, media["file_paths"], caption)
                 await status.delete()
             elif kind == "photo":
                 sent = await edit_photo(status, path, caption)

@@ -57,8 +57,12 @@ async def replay(url: str, bot, chat_id: int, reply_id: int | None,
                 await target.edit_media(media_type(item["file_id"], caption=item["caption"],
                                                    parse_mode=ParseMode.DISABLED))
             elif group:
-                album = [InputMediaPhoto(i["file_id"], caption=i["caption"], parse_mode=ParseMode.DISABLED)
-                         for i in members]
+                album = [
+                    (InputMediaVideo if i["kind"] == "video" else InputMediaPhoto)(
+                        i["file_id"], caption=i["caption"], parse_mode=ParseMode.DISABLED
+                    )
+                    for i in members
+                ]
                 await bot.send_media_group(chat_id, album, reply_parameters=reply)
             else:
                 for item in members:

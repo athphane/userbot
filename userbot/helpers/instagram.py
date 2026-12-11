@@ -117,7 +117,7 @@ def photo_details(media: dict) -> dict | None:
 
 
 def photo_post_details(media):
-    """Accept a single photo or an entirely photographic carousel in order."""
+    """Accept a single photo or a photo or mixed carousel in order."""
     children = media.get('carousel_media')
     if children is None and media.get('edge_sidecar_to_children'):
         children = [edge.get('node') or {} for edge in
@@ -126,14 +126,27 @@ def photo_post_details(media):
         return photo_details(media)
     if not children or len(children) > 20:
         return None
-    photos = [photo_details(child) for child in children]
-    if any(photo is None for photo in photos):
-        return None
+    items = []
+    for child in children:
+        photo = photo_details(child)
+        if photo:
+            items.append(photo)
+            continue
+        versions = sorted(
+            child.get("video_versions") or [],
+            key=lambda v: _number(v.get("width")) * _number(v.get("height")),
+            reverse=True,
+        )
+        video_url = next((v["url"] for v in versions if v.get("url")), None)
+        video_url = video_url or child.get("video_url")
+        if not video_url:
+            return None
+        items.append({"video_url": video_url})
     caption = media.get('caption') or {}
     title = caption.get('text') if isinstance(caption, dict) else caption
     edges = (media.get('edge_media_to_caption') or {}).get('edges') or []
     title = title or ((edges[0].get('node') or {}).get('text') if edges else None)
-    return {'photos': photos, 'title': title or 'Instagram photos'}
+    return {'items': items, 'title': title or 'Instagram album'}
 
 
 def _download_asset(client: YoutubeDL, url: str, path: str) -> None:
@@ -186,12 +199,14 @@ def _fetch_photo(
         details = extractor.photo_metadata
         if not details:
             return None
-        if details.get('photos'):
-            details['image_paths'] = []
-            for index, photo in enumerate(details['photos']):
-                path = os.path.join(temp_dir, f'instagram-photo-{index + 1}.jpg')
-                _download_asset(client, photo['image_url'], path)
-                details['image_paths'].append(path)
+        if details.get('items'):
+            details['file_paths'] = []
+            for index, item in enumerate(details['items'], start=1):
+                video_url = item.get('video_url')
+                extension = 'mp4' if video_url else 'jpg'
+                path = os.path.join(temp_dir, f'instagram-{index}.{extension}')
+                _download_asset(client, video_url or item['image_url'], path)
+                details['file_paths'].append(path)
             return details
         image_path = os.path.join(temp_dir, "instagram-photo.jpg")
         _download_asset(client, details["image_url"], image_path)
@@ -296,10 +311,10 @@ async def download_instagram_photo(
         raise
     if not details:
         return None
-    if details.get('image_paths'):
+    if details.get('file_paths'):
         return {
-            'success': True, 'file_path': details['image_paths'][0],
-            'file_paths': details['image_paths'], 'media_type': 'photos',
+            'success': True, 'file_path': details['file_paths'][0],
+            'file_paths': details['file_paths'], 'media_type': 'album',
             'title': details['title'], 'platform': 'Instagram',
             'download_url': url, 'temp_dir': temp_dir,
         }

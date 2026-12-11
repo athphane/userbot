@@ -10,7 +10,7 @@ from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.instagram import download_instagram_photo, run_process
 from userbot.helpers.social_downloader import AUTO_VIDEO_LIMIT, prepare_telegram_video
 from userbot.helpers.social_cache import remember, replay
-from userbot.helpers.social_upload import edit_photo, edit_video, send_photos
+from userbot.helpers.social_upload import edit_photo, edit_video, send_album
 from userbot.plugins.help import add_command_help
 
 # User Agent for requests and yt-dlp
@@ -211,8 +211,8 @@ async def video_downloader(bot: UserBot, message: Message, command: Message | No
                 raise ValueError("Video exceeds 50 MiB. Reply with .dl to download it.")
 
             caption = f"{media['title']}\n{download_url}"[:1024]
-            if media["media_type"] == "photos":
-                sent = await send_photos(bot, message.chat.id, reply_id, media["file_paths"], caption)
+            if media["media_type"] == "album":
+                sent = await send_album(bot, message.chat.id, reply_id, media["file_paths"], caption)
                 await target.delete()
             elif media["media_type"] == "photo":
                 sent = await edit_photo(
