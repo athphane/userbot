@@ -30,7 +30,7 @@ pyparsing==3.3.3
 python-socks[asyncio]==3.2.2
 pytz==2026.6
 pytz-deprecation-shim==0.1.0.post0
-redis==8.1.0
+redis==8.2.0
 reportlab==5.1.0
 Represent==2.2.0
 requests==2.34.2
