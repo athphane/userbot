@@ -39,6 +39,24 @@ VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
 LOGGER = logging.getLogger(__name__)
 
 
+def download_output_args(directory: str) -> list[str]:
+    """Use short filenames and print the title separately for the caption."""
+    return ["-o", os.path.join(directory, "media.%(autonumber)05d.%(ext)s"),
+            "--print", "after_move:%(title)j"]
+
+
+def download_title(stdout: bytes) -> str:
+    """Read the first JSON-encoded title printed by yt-dlp."""
+    for line in stdout.decode("utf-8", errors="replace").splitlines():
+        try:
+            title = json.loads(line)
+        except ValueError:
+            continue
+        if isinstance(title, str):
+            return title
+    return "Video"
+
+
 def detect_platform(text: str, auto_only: bool = False):
     """Find the first supported URL and return its platform and match."""
     patterns = [
@@ -117,8 +135,8 @@ async def download_video(url: str, directory: str, proxy: str | None = None, *,
     platform, _ = detect_platform(download_url)
     if platform is None:
         raise ValueError("Unsupported URL or platform.")
-    args = ["yt-dlp", "--user-agent", USER_AGENT, download_url, "-o",
-            os.path.join(directory, "%(title)s [%(id)s].%(ext)s")]
+    args = ["yt-dlp", "--user-agent", USER_AGENT, download_url,
+            *download_output_args(directory)]
     if platform in {"YouTube", "YouTube Shorts"}:
         args.extend(["--no-playlist", "-S", "vcodec:h264,acodec:aac"])
     if max_size is not None:
@@ -126,9 +144,9 @@ async def download_video(url: str, directory: str, proxy: str | None = None, *,
     if proxy:
         args.extend(["--proxy", proxy])
     try:
-        code, _, stderr = await run_process(*args)
+        code, stdout, stderr = await run_process(*args)
         if code and b"CERTIFICATE_VERIFY_FAILED" in stderr:
-            code, _, stderr = await run_process(*(args + ["--no-check-certificate"]))
+            code, stdout, stderr = await run_process(*(args + ["--no-check-certificate"]))
         if code:
             raise RuntimeError(download_error(stderr, platform))
         files = [name for name in os.listdir(directory)
@@ -140,7 +158,7 @@ async def download_video(url: str, directory: str, proxy: str | None = None, *,
         file_path = os.path.join(directory, files[0])
         if max_size is not None and os.path.getsize(file_path) > max_size:
             raise ValueError("Video exceeds the automatic limit. Reply with .dl to download it.")
-        title = os.path.splitext(files[0])[0].split(" [")[0]
+        title = download_title(stdout)
         if platform in {"YouTube", "YouTube Shorts"}:
             file_path = await prepare_telegram_video(file_path)
         return {"file_path": file_path, "media_type": "video", "title": title,

@@ -8,7 +8,9 @@ from pyrogram.types import LinkPreviewOptions, Message
 
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.instagram import download_instagram_photo, run_process
-from userbot.helpers.social_downloader import AUTO_VIDEO_LIMIT, prepare_telegram_video
+from userbot.helpers.social_downloader import (
+    AUTO_VIDEO_LIMIT, download_output_args, download_title, prepare_telegram_video,
+)
 from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import edit_photo, edit_video, send_album
 from userbot.plugins.help import add_command_help
@@ -146,8 +148,7 @@ async def video_downloader(bot: UserBot, message: Message, command: Message | No
             "--user-agent",
             USER_AGENT,
             download_url,
-            "-o",
-            os.path.join(temp_dir, "%(title)s [%(id)s].%(ext)s"),
+            *download_output_args(temp_dir),
         ]
 
         if not from_reply:
@@ -169,7 +170,7 @@ async def video_downloader(bot: UserBot, message: Message, command: Message | No
         try:
             media = None
             try:
-                returncode, _, stderr = await run_process(*yt_dlp_args)
+                returncode, stdout, stderr = await run_process(*yt_dlp_args)
                 if returncode != 0:
                     LOGS.warning(
                         "yt-dlp download failed: %s",
@@ -187,11 +188,10 @@ async def video_downloader(bot: UserBot, message: Message, command: Message | No
                     raise RuntimeError("No video downloaded within the automatic limit. Reply with .dl to retry.")
                 if not downloaded_files:
                     raise RuntimeError("No video files were downloaded.")
-                file_name = os.path.splitext(downloaded_files[0])[0]
                 media = {
                     "file_path": os.path.join(temp_dir, downloaded_files[0]),
                     "media_type": "video",
-                    "title": file_name.split(" [")[0],
+                    "title": download_title(stdout),
                 }
                 if platform in {"YouTube", "YouTube Shorts"}:
                     media["file_path"] = await prepare_telegram_video(media["file_path"])

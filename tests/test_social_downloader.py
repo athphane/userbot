@@ -72,7 +72,8 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
         helpers.__path__ = []
         instagram = types.ModuleType("userbot.helpers.instagram")
         instagram.download_instagram_photo = AsyncMock()
-        instagram.run_process = AsyncMock(return_value=(0, b"", b""))
+        title = "Long title " * 100
+        instagram.run_process = AsyncMock(return_value=(0, json.dumps(title).encode(), b""))
         with patch.dict(sys.modules, {
             "userbot": package, "userbot.helpers": helpers,
             "userbot.helpers.instagram": instagram,
@@ -81,15 +82,37 @@ class DownloadTests(unittest.IsolatedAsyncioTestCase):
                 "social_downloader_download_test", ROOT / "userbot/helpers/social_downloader.py"
             )
             with tempfile.TemporaryDirectory() as directory:
-                Path(directory, "Short [ABC].webm").write_bytes(b"video")
+                Path(directory, "media.00001.webm").write_bytes(b"video")
                 converted = str(Path(directory, "telegram.mp4"))
                 with patch.object(module, "prepare_telegram_video", new=AsyncMock(return_value=converted)) as convert:
                     result = await module.download_video("https://youtube.com/shorts/ABC", directory)
-                self.assertEqual(result["title"], "Short")
+                self.assertEqual(result["title"], title)
                 self.assertEqual(result["file_path"], converted)
                 convert.assert_awaited_once()
                 args = instagram.run_process.await_args.args
                 self.assertIn("--no-playlist", args)
+                self.assertEqual(args[args.index("-o") + 1], str(Path(directory, "media.%(autonumber)05d.%(ext)s")))
+                self.assertIn("after_move:%(title)j", args)
+
+    def test_template_handles_long_multibyte_titles(self):
+        from yt_dlp import YoutubeDL
+
+        package = types.ModuleType("userbot")
+        package.__path__ = []
+        helpers = types.ModuleType("userbot.helpers")
+        helpers.__path__ = []
+        instagram = types.ModuleType("userbot.helpers.instagram")
+        instagram.download_instagram_photo = AsyncMock()
+        instagram.run_process = AsyncMock()
+        with patch.dict(sys.modules, {"userbot": package, "userbot.helpers": helpers,
+                                      "userbot.helpers.instagram": instagram}):
+            module = load_module("social_template_test", ROOT / "userbot/helpers/social_downloader.py")
+        with tempfile.TemporaryDirectory() as directory:
+            template = module.download_output_args(directory)[1]
+            with YoutubeDL({"outtmpl": template, "quiet": True}) as downloader:
+                filename = downloader.prepare_filename({"title": "🎬" * 300, "id": "x", "ext": "mp4"})
+            Path(filename + ".part").write_bytes(b"video")
+            self.assertLess(len(Path(filename + ".part").name.encode()), 255)
 
 
 class AccessTests(unittest.IsolatedAsyncioTestCase):
