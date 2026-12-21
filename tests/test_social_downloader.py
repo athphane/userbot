@@ -63,6 +63,14 @@ class URLTests(unittest.TestCase):
         stderr = b"WARNING: " + b"x" * 600 + b"\nERROR: Video unavailable"
         self.assertEqual(self.downloader.download_error(stderr, "YouTube"), "Video unavailable")
 
+    def test_caption_reserves_room_for_source_url(self):
+        url = "https://youtube.com/shorts/ABC"
+        caption = self.downloader.media_caption("🎬" * 1500, url)
+        self.assertEqual(len(caption), 1024)
+        self.assertTrue(caption.endswith("\n" + url))
+        self.assertEqual(self.downloader.media_caption("Title", url), "Title\n" + url)
+        self.assertEqual(self.downloader.media_caption("Title", "x" * 1100), "x" * 1024)
+
 
 class DownloadTests(unittest.IsolatedAsyncioTestCase):
     async def test_youtube_calls_conversion(self):

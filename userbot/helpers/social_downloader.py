@@ -39,6 +39,14 @@ VIDEO_EXTENSIONS = {".mp4", ".mkv", ".webm", ".mov", ".m4v", ".avi"}
 LOGGER = logging.getLogger(__name__)
 
 
+def media_caption(title: str, url: str) -> str:
+    """Reserve caption space for the source URL before truncating the title."""
+    if len(url) >= 1024:
+        return url[:1024]
+    title = title[:1023 - len(url)]
+    return f"{title}\n{url}" if title else url
+
+
 def download_output_args(directory: str) -> list[str]:
     """Use short filenames and print the title separately for the caption."""
     return ["-o", os.path.join(directory, "media.%(autonumber)05d.%(ext)s"),

@@ -8,7 +8,7 @@ from pyrogram.types import Message
 
 from userbot import LOGS, SOCKS5_PROXY, UserBot
 from userbot.helpers.social_chats import is_chat_enabled, list_chats, set_chat_enabled
-from userbot.helpers.social_downloader import AUTO_DOWNLOAD_REGEX, AUTO_VIDEO_LIMIT, detect_platform, download_video
+from userbot.helpers.social_downloader import AUTO_DOWNLOAD_REGEX, AUTO_VIDEO_LIMIT, detect_platform, download_video, media_caption
 from userbot.helpers.social_cache import remember, replay
 from userbot.helpers.social_upload import edit_photo, edit_video, send_album
 from userbot.plugins.help import add_command_help
@@ -31,7 +31,7 @@ async def process_and_upload(bot: UserBot, message: Message, url: str) -> None:
             size = os.path.getsize(path)
             if size > AUTO_VIDEO_LIMIT:
                 raise ValueError(f"Media is too large ({size / 1024**2:.1f} MiB; limit {AUTO_VIDEO_LIMIT // 1024**2} MiB). Reply with .dl to download it.")
-            caption = f"{media['title']}\n{media['download_url']}"[:1024]
+            caption = media_caption(media["title"], media["download_url"])
             await status.edit_text(f"⬆️ Uploading {kind}...")
             if kind == "album":
                 sent = await send_album(bot, message.chat.id, message.id, media["file_paths"], caption)

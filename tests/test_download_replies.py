@@ -24,6 +24,7 @@ class DownloadReplyTests(unittest.IsolatedAsyncioTestCase):
         downloader.prepare_telegram_video = AsyncMock()
         downloader.download_output_args = lambda directory: ["-o", f"{directory}/media.%(autonumber)05d.%(ext)s", "--print", "after_move:%(title)j"]
         downloader.download_title = lambda stdout: "Title"
+        downloader.media_caption = lambda title, url: f"{title}\n{url}"
         help_module = types.ModuleType("userbot.plugins.help")
         help_module.add_command_help = lambda *a: None
         upload = load_module("reply_upload", ROOT / "userbot/helpers/social_upload.py")
