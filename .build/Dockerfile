@@ -40,4 +40,8 @@ COPY --from=build /usr/local /usr/local
 # Copy the application last so source edits reuse the dependency layers.
 COPY . .
 
+ARG USERBOT_REVISION
+ENV USERBOT_REVISION=$USERBOT_REVISION
+LABEL org.opencontainers.image.revision=$USERBOT_REVISION
+
 CMD python -m userbot

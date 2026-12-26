@@ -111,5 +111,5 @@ jobs:
     - name: Build and push Docker image
       if: steps.update-file.outputs.updated == 'true'
       run: |
-        docker compose -f .build/docker-compose.yml build
+        docker compose -f .build/docker-compose.yml build --build-arg USERBOT_REVISION="$(git rev-parse HEAD)"
         docker compose -f .build/docker-compose.yml push

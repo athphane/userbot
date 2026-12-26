@@ -21,6 +21,12 @@ async def alive(bot: UserBot, message: Message):
     await message.edit(txt)
 
 
+@UserBot.on_message(filters.command(["version", "deployed"], ".") & filters.me)
+async def version(bot: UserBot, message: Message) -> None:
+    """Show the running code and its deployment and restart times."""
+    await message.edit(bot.deployment)
+
+
 @UserBot.on_message(filters.command("repo", ".") & filters.me)
 async def repo(bot: UserBot, message: Message):
     await message.edit(First.REPO)
@@ -150,6 +156,7 @@ add_command_help(
     "start",
     [
         [".alive", "Check if the bot is alive or not."],
+        [".version `or` .deployed", "Show running revision and deployment time."],
         [".repo", "Display the repo of this userbot."],
         [".creator", "Show the creator of this userbot."],
         [".id", "Send id of what you replied to."],

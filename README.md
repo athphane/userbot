@@ -99,6 +99,13 @@ This example uses the published image. The repository's root `docker-compose.yml
 builds locally and mounts the source checkout, so its labels alone do not enable
 updates from the published image.
 
+Use `.version` or `.deployed` in Telegram to see the Git commit, a source ID
+for the Python files and requirements, and two UTC timestamps. **Deployed**
+records the first successful startup with the current commit and source ID.
+**Started** changes on every restart. Tracking begins on the first run with
+this feature and resets if you remove `config/deployment.txt`. Local edits can
+change the source ID while the commit stays the same.
+
 - Config \
  Get your telegram api_id and api_hash from [https://my.telegram.org/apps](https://my.telegram.org/apps) and configure them:
 ```

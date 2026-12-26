@@ -13,6 +13,8 @@ from pyrogram.types import Message
 
 
 class UserBot(Client):
+    deployment: str = "Deployment information is loading."
+
     def __init__(self, version='0.0.0'):
         self.bio = None
         self.version = version
@@ -45,6 +47,9 @@ class UserBot(Client):
         self, *, use_qr: bool = False, except_ids: list[int] | None = None
     ) -> "UserBot":
         """Start Kurigram and restore the restart notification."""
+        from userbot import START_TIME
+        from userbot.helpers.deployment import deployment_report
+
         await super().start(use_qr=use_qr, except_ids=except_ids)
 
         restart_reply_details = super().search_messages("me", query="#userbot_restart")
@@ -65,6 +70,7 @@ class UserBot(Client):
         # await self.load_bio()
 
         me = await self.get_me()
+        self.deployment = await asyncio.to_thread(deployment_report, START_TIME)
         print(f"{self.__class__.__name__} v{self.version} (Layer {layer}) started on @{me.username}.\n"
               f"Hi!")
         return self

@@ -22,3 +22,5 @@ file_ids.txt
 config.ini
 userbot.ini
 node_modules/
+config/deployment.txt
+config/deployment.tmp
