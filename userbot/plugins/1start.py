@@ -11,10 +11,12 @@ from userbot.plugins.help import add_command_help
 
 
 @UserBot.on_message(filters.command("alive", ".") & filters.me)
-async def alive(bot: UserBot, message: Message):
+async def alive(bot: UserBot, message: Message) -> None:
+    """Show uptime, deployment details and runtime versions."""
     txt = (
         f"**{UserBot.__class__.__name__}** ```RUNNING```\n"
         f"-> Current Uptime: `{str(datetime.now() - START_TIME).split('.')[0]}`\n"
+        f"{bot.deployment.summary() if bot.deployment else 'Deployment loading…'}\n"
         f"-> Python: `{python_version()}`\n"
         f"-> Kurigram: `{__version__}`"
     )
@@ -24,7 +26,7 @@ async def alive(bot: UserBot, message: Message):
 @UserBot.on_message(filters.command(["version", "deployed"], ".") & filters.me)
 async def version(bot: UserBot, message: Message) -> None:
     """Show the running code and its deployment and restart times."""
-    await message.edit(bot.deployment)
+    await message.edit(bot.deployment.report() if bot.deployment else "Deployment loading…")
 
 
 @UserBot.on_message(filters.command("repo", ".") & filters.me)
@@ -155,7 +157,7 @@ async def restart(bot: UserBot, message: Message):
 add_command_help(
     "start",
     [
-        [".alive", "Check if the bot is alive or not."],
+        [".alive", "Show uptime, commit, deployment time and runtime versions."],
         [".version `or` .deployed", "Show running revision and deployment time."],
         [".repo", "Display the repo of this userbot."],
         [".creator", "Show the creator of this userbot."],

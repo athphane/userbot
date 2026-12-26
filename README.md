@@ -99,6 +99,7 @@ This example uses the published image. The repository's root `docker-compose.yml
 builds locally and mounts the source checkout, so its labels alone do not enable
 updates from the published image.
 
+Use `.alive` to check uptime, the running commit and deployment time.
 Use `.version` or `.deployed` in Telegram to see the Git commit, a source ID
 for the Python files and requirements, and two UTC timestamps. **Deployed**
 records the first successful startup with the current commit and source ID.

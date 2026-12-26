@@ -33,7 +33,15 @@ class DeploymentTests(unittest.TestCase):
         now = datetime(2026, 1, day, tzinfo=UTC)
         with patch.object(deployment, "datetime", wraps=datetime) as clock:
             clock.now.return_value = now
-            return deployment.deployment_report(now, self.root)
+            return deployment.deployment_report(now, self.root).report()
+
+    def test_alive_summary(self) -> None:
+        """Keep the status command concise and consistent with the full report."""
+        info = deployment.deployment_report(datetime.now(UTC), self.root)
+        self.assertEqual(
+            info.summary(), f"-> Commit: `aaaaaaaaaaaa`\n-> Deployed: `{info.deployed}`"
+        )
+        self.assertIn(f"Deployed: `{info.deployed}`", info.report())
 
     def test_restart_and_updates(self) -> None:
         """Only a changed checkout or changed source resets deployment time."""

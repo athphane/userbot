@@ -6,6 +6,7 @@ import re
 from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -45,14 +46,34 @@ def source_id(root: Path) -> str:
     return digest.hexdigest()
 
 
-def deployment_report(started: datetime, root: Path = ROOT) -> str:
+class Deployment(NamedTuple):
+    """Startup metadata shared by the status commands."""
+
+    commit: str
+    source: str
+    deployed: str
+    started: str
+
+    def summary(self) -> str:
+        """Show the revision and deployment time alongside uptime."""
+        return f"-> Commit: `{self.commit}`\n-> Deployed: `{self.deployed}`"
+
+    def report(self) -> str:
+        """Include the source fingerprint and process start time."""
+        return (
+            f"**Running version**\nCommit: `{self.commit}`\n"
+            f"Source ID: `{self.source}`\nDeployed: `{self.deployed}`\n"
+            f"Started: `{self.started}`"
+        )
+
+
+def deployment_report(started: datetime, root: Path = ROOT) -> Deployment:
     """Remember the first successful start of the current revision across restarts."""
     commit = revision(root)
-    lines = ["**Running version**", f"Commit: `{commit[:12] if commit else 'unknown'}`"]
+    source = "unknown"
     state = root / "config" / "deployment.txt"
     try:
         source = source_id(root)
-        lines.append(f"Source ID: `{source[:12]}`")
         key = f"{commit or '-'} {source}"
         try:
             saved, _, timestamp = state.read_text().strip().rpartition(" ")
@@ -66,11 +87,15 @@ def deployment_report(started: datetime, root: Path = ROOT) -> str:
             temp = state.with_suffix(".tmp")
             temp.write_text(f"{key} {int(deployed.timestamp())}\n")
             temp.replace(state)
-        lines.append(f"Deployed: `{deployed:%Y-%m-%d %H:%M:%S} UTC`")
+        deployed_at = f"{deployed:%Y-%m-%d %H:%M:%S} UTC"
     except OSError:
         logging.getLogger(__name__).warning(
             "Deployment tracking unavailable", exc_info=True
         )
-        lines.append("Deployed: unknown")
-    lines.append(f"Started: `{started.astimezone(UTC):%Y-%m-%d %H:%M:%S} UTC`")
-    return "\n".join(lines)
+        deployed_at = "unknown"
+    return Deployment(
+        commit[:12] if commit else "unknown",
+        source[:12],
+        deployed_at,
+        f"{started.astimezone(UTC):%Y-%m-%d %H:%M:%S} UTC",
+    )

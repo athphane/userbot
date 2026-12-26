@@ -11,9 +11,8 @@ from pyrogram.raw import functions
 from pyrogram.raw.all import layer
 from pyrogram.types import Message
 
-
 class UserBot(Client):
-    deployment: str = "Deployment information is loading."
+    deployment = None
 
     def __init__(self, version='0.0.0'):
         self.bio = None
