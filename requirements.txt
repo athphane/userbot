@@ -14,7 +14,7 @@ cssselect2==0.10.1
 Deprecated==3.0.1
 frozenlist==1.8.0
 humanize==4.17.0
-idna==3.20
+idna==3.22
 kurigram==2.2.28
 Logbook==1.10.1
 lxml==6.1.3
