@@ -26,7 +26,7 @@ propcache==0.5.4
 psutil==7.2.2
 pyaes==1.6.1
 pygit==0.1
-pyparsing==3.3.3
+pyparsing==3.3.4
 python-socks[asyncio]==3.2.2
 pytz==2026.6
 pytz-deprecation-shim==0.1.0.post0
