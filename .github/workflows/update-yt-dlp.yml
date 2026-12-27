@@ -46,34 +46,20 @@ jobs:
         echo "current_version=$CURRENT_VERSION" >> $GITHUB_OUTPUT
         echo "Current yt-dlp version in requirements.txt: $CURRENT_VERSION"
         
-        # Compare versions using Python's packaging.version with error handling
-        # Using a temporary script file to avoid YAML escaping issues
-        echo "from packaging import version" > /tmp/compare_versions.py
-        echo "import sys" >> /tmp/compare_versions.py
-        echo "try:" >> /tmp/compare_versions.py
-        echo "    latest = sys.argv[1]" >> /tmp/compare_versions.py
-        echo "    current = sys.argv[2]" >> /tmp/compare_versions.py
-        echo "    if version.parse(latest) > version.parse(current):" >> /tmp/compare_versions.py
-        echo "        sys.exit(0)" >> /tmp/compare_versions.py
-        echo "    else:" >> /tmp/compare_versions.py
-        echo "        sys.exit(1)" >> /tmp/compare_versions.py
-        echo "except Exception as e:" >> /tmp/compare_versions.py
-        echo "    print(f'Error comparing versions: {e}', file=sys.stderr)" >> /tmp/compare_versions.py
-        echo "    sys.exit(2)" >> /tmp/compare_versions.py
-        
-        python /tmp/compare_versions.py "$LATEST_VERSION" "$CURRENT_VERSION"
-        EXIT_CODE=$?
-        
-        if [ $EXIT_CODE -eq 0 ]; then
-          echo "needs_update=true" >> $GITHUB_OUTPUT
+        # Return the decision as data so bash -e still stops on Python errors.
+        NEEDS_UPDATE=$(python - "$LATEST_VERSION" "$CURRENT_VERSION" <<'PYTHON'
+        import sys
+        from packaging.version import Version
+
+        latest, current = map(Version, sys.argv[1:])
+        print("true" if latest > current else "false")
+        PYTHON
+        )
+        echo "needs_update=$NEEDS_UPDATE" >> "$GITHUB_OUTPUT"
+        if [ "$NEEDS_UPDATE" = "true" ]; then
           echo "Update needed: $CURRENT_VERSION -> $LATEST_VERSION"
-        elif [ $EXIT_CODE -eq 1 ]; then
-          echo "needs_update=false" >> $GITHUB_OUTPUT
-          echo "yt-dlp is up to date"
-          exit 0
         else
-          echo "Error: Version comparison failed"
-          exit 1
+          echo "yt-dlp is up to date"
         fi
 
     - name: Update requirements.txt
