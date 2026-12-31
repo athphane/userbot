@@ -52,7 +52,7 @@ async def now_playing(bot: UserBot, message: Message) -> None:
 
 ### Kurigram Plugin Pattern
 Kurigram provides the `pyrogram` import namespace. Install `kurigram` and
-`TgCrypto-pyrofork`; do not install another Pyrogram fork in the same environment.
+`kuricrypt`; do not install another Pyrogram fork in the same environment.
 Use `LinkPreviewOptions` and `ReplyParameters` for preview and reply options,
 and compare chat types and member statuses with `pyrogram.enums` values.
 

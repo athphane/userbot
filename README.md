@@ -21,7 +21,7 @@ learn more about these topics.
 
 Kurigram keeps the `pyrogram` import namespace. Existing `[pyrogram]` configuration
 and session files continue to use the same names. Native encryption is provided
-by `TgCrypto-pyrofork`, as in KinTab.
+by `KuriCrypt`, as in KinTab.
 
 I assume you will read this whole README.md file before continuing.
 
@@ -69,7 +69,7 @@ reinstall the requirements before starting the bot.
 When upgrading an existing virtual environment from pyrotgfork, remove the old
 packages before reinstalling so their shared modules are replaced completely:
 ```bash
-python -m pip uninstall -y pyrotgfork TgCrypto
+python -m pip uninstall -y pyrotgfork TgCrypto TgCrypto-pyrofork
 python -m pip install --upgrade --force-reinstall -r requirements.txt
 ```
 Docker deployments install the new dependencies in a fresh image.

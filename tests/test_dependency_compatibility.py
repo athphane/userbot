@@ -33,13 +33,13 @@ def load_helper(name: str):
 
 class TelegramDependencyTests(unittest.TestCase):
     def test_client_event_loop_and_native_crypto_without_connecting(self) -> None:
-        """Check Kurigram and TgCrypto-pyrofork without a Telegram login."""
+        """Check Kurigram and kuricrypt without a Telegram login."""
         script = textwrap.dedent("""
             import asyncio
             from types import SimpleNamespace
             from unittest.mock import patch
 
-            import tgcrypto
+            import kuricrypt
             from pyrogram import Client
             from pyrogram.crypto import aes
             from pyrogram.raw.functions.updates import GetState
@@ -69,7 +69,7 @@ class TelegramDependencyTests(unittest.TestCase):
 
             data, key, iv = bytes(32), bytes(range(32)), bytes(32)
             # Verify Kurigram actually uses our installed native crypto backend.
-            with patch.object(tgcrypto, "ige256_encrypt", wraps=tgcrypto.ige256_encrypt) as encrypt:
+            with patch.object(kuricrypt, "ige256_encrypt", wraps=kuricrypt.ige256_encrypt) as encrypt:
                 encrypted = aes.ige256_encrypt(data, key, iv)
                 encrypt.assert_called_once_with(data, key, iv)
             assert encrypted != data

@@ -3,7 +3,7 @@ This is a Telegram Userbot built with Python and Kurigram, which provides the `p
 **Key Technologies:**
 
 *   **Programming Language:** Python 3.12+ (CI covers 3.12–3.15; Docker uses Python 3.15)
-*   **Telegram Library:** Kurigram with TgCrypto-pyrofork
+*   **Telegram Library:** Kurigram with KuriCrypt
 *   **Database:** SQLite via Python's built-in `sqlite3` module
 *   **Dependency Management:** pip and `requirements.txt`
 *   **Deployment:** Can be run directly or with Docker.
